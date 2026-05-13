@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Watchlist</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 0 20px;
+      background: #f5f5f5;
+    }
+
+    h1 { color: #333; }
+    h2 { color: #555; margin-top: 30px; }
+
+    /* ── FORMULARIO ── */
+    #formulario {
+      background: white;
+      padding: 20px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      margin-bottom: 30px;
+    }
+
+    #formulario label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    #formulario input,
+    #formulario select,
+    #formulario textarea {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    #formulario textarea { height: 70px; resize: vertical; }
+
+    .btn-grupo { margin-top: 15px; display: flex; gap: 10px; }
+
+    button {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    #btn-guardar { background: #4CAF50; color: white; }
+    #btn-cancelar { background: #9e9e9e; color: white; display: none; }
+    #btn-guardar:hover { background: #45a049; }
+    #btn-cancelar:hover { background: #757575; }
+
+    /* ── TABLA ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    th {
+      background: #333;
+      color: white;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f9f9f9; }
+
+    /* Badges de estado */
+    .estado {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .estado.pendiente { background: #fff3cd; color: #856404; }
+    .estado.viendo   { background: #cce5ff; color: #004085; }
+    .estado.visto    { background: #d4edda; color: #155724; }
+
+    /* Botones de acción en la tabla */
+    .btn-editar  { background: #2196F3; color: white; margin-right: 5px; }
+    .btn-eliminar { background: #f44336; color: white; }
+    .btn-editar:hover  { background: #1976D2; }
+    .btn-eliminar:hover { background: #d32f2f; }
+
+    /* Mensaje de estado */
+    #mensaje {
+      padding: 10px;
+      border-radius: 4px;
+      margin-bottom: 15px;
+      display: none;
+    }
+    #mensaje.exito { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    #mensaje.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+    #sin-registros { text-align: center; padding: 20px; color: #888; }
+  </style>
+</head>
+<body>
+
+  <h1>🎬 Mi Watchlist</h1>
+  <p>Series y películas para ver</p>
+
+  <!-- Mensaje de feedback al usuario -->
+  <div id="mensaje"></div>
+
+  <!-- ── FORMULARIO ── -->
+  <h2 id="titulo-form">Agregar nuevo</h2>
+  <div id="formulario">
+    <!-- Campo oculto para saber si estamos editando -->
+    <input type="hidden" id="campo-id" />
+
+    <label for="campo-titulo">Título *</label>
+    <input type="text" id="campo-titulo" placeholder="Ej: Breaking Bad" />
+
+    <label for="campo-tipo">Tipo *</label>
+    <select id="campo-tipo">
+      <option value="serie">Serie</option>
+      <option value="pelicula">Película</option>
+    </select>
+
+    <label for="campo-genero">Género</label>
+    <input type="text" id="campo-genero" placeholder="Ej: Drama, Comedia, Acción..." />
+
+    <label for="campo-estado">Estado</label>
+    <select id="campo-estado">
+      <option value="pendiente">Pendiente</option>
+      <option value="viendo">Viendo</option>
+      <option value="visto">Visto</option>
+    </select>
+
+    <label for="campo-puntuacion">Puntuación (1-10)</label>
+    <input type="number" id="campo-puntuacion" min="1" max="10" placeholder="Ej: 8" />
+
+    <label for="campo-notas">Notas</label>
+    <textarea id="campo-notas" placeholder="Comentarios opcionales..."></textarea>
+
+    <div class="btn-grupo">
+      <button id="btn-guardar" onclick="guardar()">Guardar</button>
+      <button id="btn-cancelar" onclick="cancelarEdicion()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ── TABLA ── -->
+  <h2>Mi lista</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Título</th>
+        <th>Tipo</th>
+        <th>Género</th>
+        <th>Estado</th>
+        <th>Puntuación</th>
+        <th>Notas</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tabla-body">
+      <tr><td colspan="7" id="sin-registros">Cargando...</td></tr>
+    </tbody>
+  </table>
+
+
+  <script>
+    // ── CONFIGURACIÓN ────────────────────────────────────────────
+    const API_URL = 'http://localhost:3000/contenido';
+
+
+    // ── AL CARGAR LA PÁGINA ──────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      cargarLista();
+    });
+
+
+    // ── GET: Cargar y mostrar todos los registros ─────────────────
+    async function cargarLista() {
+      try {
+        const response = await fetch(API_URL);
+        const datos = await response.json();
+
+        const tbody = document.getElementById('tabla-body');
+
+        if (datos.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" id="sin-registros">No hay registros todavía.</td></tr>';
+          return;
+        }
+
+        // Generamos una fila HTML por cada registro
+        tbody.innerHTML = datos.map(item => `
+          <tr>
+            <td><strong>${item.titulo}</strong></td>
+            <td>${item.tipo === 'serie' ? '📺 Serie' : '🎬 Película'}</td>
+            <td>${item.genero || '-'}</td>
+            <td><span class="estado ${item.estado}">${item.estado}</span></td>
+            <td>${item.puntuacion ? '⭐ ' + item.puntuacion + '/10' : '-'}</td>
+            <td>${item.notas || '-'}</td>
+            <td>
+              <button class="btn-editar" onclick="cargarParaEditar(${item.id})">Editar</button>
+              <button class="btn-eliminar" onclick="eliminar(${item.id})">Eliminar</button>
+            </td>
+          </tr>
+        `).join('');
+
+      } catch (error) {
+        mostrarMensaje('Error al conectar con el servidor. ¿Está corriendo el backend?', 'error');
+      }
+    }
+
+
+    // ── POST / PUT: Guardar (crear o actualizar) ──────────────────
+    async function guardar() {
+      const id = document.getElementById('campo-id').value;
+
+      // Leemos los valores del formulario
+      const datos = {
+        titulo:      document.getElementById('campo-titulo').value.trim(),
+        tipo:        document.getElementById('campo-tipo').value,
+        genero:      document.getElementById('campo-genero').value.trim(),
+        estado:      document.getElementById('campo-estado').value,
+        puntuacion:  document.getElementById('campo-puntuacion').value || null,
+        notas:       document.getElementById('campo-notas').value.trim(),
+      };
+
+      if (!datos.titulo) {
+        mostrarMensaje('El título es obligatorio.', 'error');
+        return;
+      }
+
+      try {
+        let response;
+
+        if (id) {
+          // Si hay ID → estamos editando → PUT
+          response = await fetch(`${API_URL}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos),
+          });
+        } else {
+          // Si no hay ID → estamos creando → POST
+          response = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos),
+          });
+        }
+
+        const resultado = await response.json();
+
+        if (!response.ok) {
+          mostrarMensaje(resultado.error, 'error');
+          return;
+        }
+
+        mostrarMensaje(resultado.mensaje, 'exito');
+        limpiarFormulario();
+        cargarLista(); // recargamos la tabla
+
+      } catch (error) {
+        mostrarMensaje('Error al guardar. Revisá la consola.', 'error');
+        console.error(error);
+      }
+    }
+
+
+    // ── GET /:id: Cargar un registro en el formulario para editar ──
+    async function cargarParaEditar(id) {
+      try {
+        const response = await fetch(`${API_URL}/${id}`);
+        const item = await response.json();
+
+        // Rellenamos el formulario con los datos del registro
+        document.getElementById('campo-id').value         = item.id;
+        document.getElementById('campo-titulo').value     = item.titulo;
+        document.getElementById('campo-tipo').value       = item.tipo;
+        document.getElementById('campo-genero').value     = item.genero || '';
+        document.getElementById('campo-estado').value     = item.estado;
+        document.getElementById('campo-puntuacion').value = item.puntuacion || '';
+        document.getElementById('campo-notas').value      = item.notas || '';
+
+        // Cambiamos el título y mostramos el botón Cancelar
+        document.getElementById('titulo-form').textContent = 'Editar registro';
+        document.getElementById('btn-cancelar').style.display = 'inline-block';
+
+        // Hacemos scroll hacia arriba para ver el formulario
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      } catch (error) {
+        mostrarMensaje('Error al cargar el registro.', 'error');
+      }
+    }
+
+
+    // ── DELETE: Eliminar un registro ──────────────────────────────
+    async function eliminar(id) {
+      if (!confirm('¿Seguro que querés eliminar este registro?')) return;
+
+      try {
+        const response = await fetch(`${API_URL}/${id}`, {
+          method: 'DELETE',
+        });
+
+        const resultado = await response.json();
+
+        if (!response.ok) {
+          mostrarMensaje(resultado.error, 'error');
+          return;
+        }
+
+        mostrarMensaje(resultado.mensaje, 'exito');
+        cargarLista(); // recargamos la tabla
+
+      } catch (error) {
+        mostrarMensaje('Error al eliminar.', 'error');
+      }
+    }
+
+
+    // ── HELPERS ──────────────────────────────────────────────────
+
+    function limpiarFormulario() {
+      document.getElementById('campo-id').value         = '';
+      document.getElementById('campo-titulo').value     = '';
+      document.getElementById('campo-tipo').value       = 'serie';
+      document.getElementById('campo-genero').value     = '';
+      document.getElementById('campo-estado').value     = 'pendiente';
+      document.getElementById('campo-puntuacion').value = '';
+      document.getElementById('campo-notas').value      = '';
+    }
+
+    function cancelarEdicion() {
+      limpiarFormulario();
+      document.getElementById('titulo-form').textContent  = 'Agregar nuevo';
+      document.getElementById('btn-cancelar').style.display = 'none';
+    }
+
+    function mostrarMensaje(texto, tipo) {
+      const div = document.getElementById('mensaje');
+      div.textContent = texto;
+      div.className = tipo;
+      div.style.display = 'block';
+      // Se oculta solo después de 3 segundos
+      setTimeout(() => { div.style.display = 'none'; }, 3000);
+    }
+  </script>
+
+</body>
+</html>
